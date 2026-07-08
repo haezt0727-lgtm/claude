@@ -1,0 +1,61 @@
+// =====================================================================
+// tb_self_rect_memristor.scs
+// Spectre testbench for self_rect_memristor.va
+//
+// 1) DC sweeps  -> verify rectification ratio (~4e5 @ +-1V) and full I-V
+// 2) Transient  -> SET(+5V)/RESET(-5V) write pulses with 1V read pulses,
+//                  demonstrating bipolar self-rectifying memristive switching
+// =====================================================================
+
+simulator lang=spectre
+global 0
+
+ahdl_include "self_rect_memristor.va"
+
+// ---------------------------------------------------------------------
+// 1a) Narrow DC sweep at fixed high state (x0=0.9, near LRS) to read the
+//     pure rectification shape (well below |Vset|=5V so state stays put)
+// ---------------------------------------------------------------------
+X1 (p1 0) self_rect_memristor x0=0.9
+V1 (p1 0) vsource dc=0 type=dc
+dcRead dc dev=V1 start=-1 stop=1 step=0.01
+// -> expect I(+1V)/I(-1V) ~= 4e5
+
+// ---------------------------------------------------------------------
+// 1b) Wide DC sweep starting HRS (x0=0.1) to see the full switching
+//     envelope (SET near +5V, current jump; near-zero current for V<0)
+// ---------------------------------------------------------------------
+X2 (p2 0) self_rect_memristor x0=0.1
+V2 (p2 0) vsource dc=0 type=dc
+dcFull dc dev=V2 start=-5.5 stop=5.5 step=0.02
+
+// ---------------------------------------------------------------------
+// 2) Transient: SET(+5V,1us) -> READ(+1V) -> RESET(-5V,1us) -> READ(+1V)
+// ---------------------------------------------------------------------
+X3 (p3 0) self_rect_memristor x0=0.1
+
+V3 (p3 0) vsource type=pwl wave=[ \
+    0        0    \
+    10n      5.0  \
+    1.01u    5.0  \
+    1.02u    0    \
+    2u       0    \
+    2.01u    1.0  \
+    3.01u    1.0  \
+    3.02u    0    \
+    4u       0    \
+    4.01u   -5.0  \
+    5.01u   -5.0  \
+    5.02u    0    \
+    6u       0    \
+    6.01u    1.0  \
+    7.01u    1.0  \
+    7.02u    0    \
+    8u       0    \
+]
+
+tranSwitch tran stop=8u errpreset=conservative
+
+save X1:oppoint X2:oppoint X3:oppoint
+save V1 V2 V3
+save I(V1) I(V2) I(V3)

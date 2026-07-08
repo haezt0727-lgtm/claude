@@ -1,0 +1,91 @@
+// =====================================================================
+// self_rect_memristor.va
+//
+// Self-rectifying bipolar memristive switching device (2-terminal)
+//   - Write/switching threshold : |Vwrite| = 5 V  (Vset = +5V, Vreset = -5V)
+//   - Rectification ratio       : |I(+Vread)/I(-Vread)| ~= 4e5 @ Vread = 1V
+//
+// Node p = "top/write" terminal, n = "bottom" terminal.
+// Positive V(p,n) > Vset  -> SET   (state x increases toward xmax, LRS)
+// Negative V(p,n) < Vreset-> RESET (state x decreases toward xmin, HRS)
+//
+// Target: Cadence Spectre (native Verilog-A support).
+// =====================================================================
+
+`include "constants.vams"
+`include "disciplines.vams"
+
+module self_rect_memristor(p, n);
+    inout p, n;
+    electrical p, n;
+    electrical xj;   // internal node: after series/compliance resistance Rs
+
+    //-----------------------------------------------------------------
+    // Parameters
+    //-----------------------------------------------------------------
+    // Write / switching thresholds (device spec: Vwrite = +-5V)
+    parameter real Vset    =  5.0    from (0:inf);  // SET threshold, V(p,n)
+    parameter real Vreset  = -5.0    from (-inf:0);  // RESET threshold, V(p,n)
+    parameter real Vt_sm   =  0.05   from (0:inf);  // threshold smoothing width [V]
+
+    // State-variable (ionic/filament) kinetics - not fixed by the two specs
+    // given; tune kon/koff to match measured switching speed/pulse width.
+    parameter real kon     = 1.0e7   from (0:inf);  // SET rate coeff   [1/(V*s)]
+    parameter real koff    = 1.0e7   from (0:inf);  // RESET rate coeff [1/(V*s)]
+    parameter real p_wnd   = 2.0     from (0:inf);  // window sharpness (Joglekar-type)
+    parameter real x0      = 0.1     from [0:1];    // initial state (0=HRS,1=LRS)
+    parameter real xmin    = 0.0     from [0:1);
+    parameter real xmax    = 1.0     from (0:1];
+
+    // Self-rectifying asymmetric I-V shape (tunneling-like exponential)
+    // ratio(Vread) ~= exp( Vread*(1/Vf - 1/Vr) ), calibrated below for
+    // ratio = 4e5 @ Vread = 1V, INCLUDING the Rs loading defined below.
+    parameter real I0      = 1.0e-12 from (0:inf);  // current prefactor [A]
+    parameter real Vf      = 0.071355 from (0:inf); // forward exp. scale [V] (steep)
+    parameter real Vr      = 1.0     from (0:inf);  // reverse exp. scale [V]
+    parameter real Gratio  = 50.0    from [1:inf);  // LRS/HRS conduction ratio
+
+    // Series (compliance) and parallel (leakage/numerical) resistances
+    parameter real Rs      = 5.0e3   from (0:inf);  // sets SET/RESET compliance current
+    parameter real Rp      = 1.0e13  from (0:inf);  // parallel leakage, numerical robustness
+
+    //-----------------------------------------------------------------
+    // Internal variables
+    //-----------------------------------------------------------------
+    real x, wnd, sp_set, sp_reset, dxdt;
+    real Vapp, Vd, xg, Idev;
+
+    analog begin
+
+        @(initial_step) begin
+            x = x0;
+        end
+
+        // Applied (terminal) voltage drives the switching kinetics directly,
+        // matching the "Vwrite = +-5V" device spec regardless of internal
+        // series-resistance drop.
+        Vapp = V(p, n);
+        // Intrinsic device (junction) voltage drives the actual current --
+        // Rs limits compliance current at large |Vapp| without perturbing
+        // the low-voltage (read) rectification behavior.
+        Vd   = V(xj, n);
+
+        // ---- bounded memristive state variable x in [xmin,xmax] --------
+        wnd      = 1.0 - pow(2.0*x - 1.0, 2.0*p_wnd);
+        sp_set   = Vt_sm*ln(1.0 + limexp((Vapp - Vset)  /Vt_sm));  // smooth max(Vapp-Vset,0)
+        sp_reset = Vt_sm*ln(1.0 + limexp((Vreset - Vapp)/Vt_sm));  // smooth max(Vreset-Vapp,0)
+        dxdt     = kon*sp_set*wnd - koff*sp_reset*wnd;
+
+        x = idt(dxdt, x0);
+        x = min(max(x, xmin), xmax);
+
+        // ---- self-rectifying asymmetric conduction ----------------------
+        xg   = 1.0 + x*(Gratio - 1.0);              // 1 (HRS) .. Gratio (LRS)
+        Idev = xg*I0*(limexp(Vd/Vf) - limexp(-Vd/Vr));
+
+        I(p, xj)  <+ V(p, xj)/Rs;
+        I(xj, n)  <+ Idev + Vd/Rp;
+
+    end
+
+endmodule
