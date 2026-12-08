@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "식단기록",
+    "slug": "diet-log",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "음식 사진을 찍어 칼로리를 계산하기 위해 카메라를 사용합니다.",
+          "photosPermission": "앨범의 음식 사진으로 칼로리를 계산합니다."
+        }
+      ],
+      [
+        "expo-notifications",
+        {}
+      ]
+    ]
+  }
+}
