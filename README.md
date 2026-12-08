@@ -30,9 +30,9 @@ npm run dev      # :8787
 ```bash
 cd app
 npm install
-echo "EXPO_PUBLIC_API_URL=http://<PC의 LAN IP>:8787" > .env
 npx expo start
 ```
+서버 주소는 Expo를 띄운 PC의 IP로 자동 설정됨 (`--tunnel` 모드는 제외). 다른 주소를 쓰려면 `app/.env`에 `EXPO_PUBLIC_API_URL=http://...` 지정.
 폰에서 **Expo Go**로 QR 스캔. 폰과 PC가 같은 Wi-Fi여야 함.
 
 > Android의 Expo Go는 알림 기능이 제한될 수 있음 → 알림까지 테스트하려면 development build(`npx expo run:android` / `run:ios`) 사용.
